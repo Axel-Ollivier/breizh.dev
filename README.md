@@ -132,17 +132,22 @@ vers `main`, ou depuis le point de divergence d’une pull request. Il appelle l
 vérifications Bingo et Krampouezh uniquement lorsqu’elles sont concernées, puis
 construit les images sélectionnées.
 
-Sur une pull request, les images sont seulement construites. Sur `main`, elles
-sont publiées sur GHCR et seuls les services sélectionnés sont mis à jour par
-SSH (`docker compose pull` puis `up -d --no-deps`).
+Sur une pull request, les images sont seulement construites. Sur `main`, les
+mini-apps concernées sont publiées sur GHCR et leurs seuls services sont mis à
+jour par SSH (`docker compose pull` puis `up -d --no-deps`).
+
+Le portail produit une candidate séparée, avec un digest enregistré dans le
+résumé et l’artefact Actions, **sans déploiement**. La promotion du portail est
+réservée au dépôt privé d’infra. Voir [la transition du portail](docs/portal-ci-migration.md).
 
 | Modification | Vérifications et images concernées |
 |---|---|
 | `apps/krampouezh/` | Krampouezh uniquement |
 | `apps/bingo/` | Bingo, frontend et backend |
-| `src/BreizhDev/`, `Dockerfile` ou `.dockerignore` racine | Site principal |
+| `src/BreizhDev/`, `Dockerfile` ou `.dockerignore` racine | Candidate du portail uniquement, sans SSH |
 | Une autre mini app | Cette app uniquement |
-| Compose, workflow de déploiement ou sélecteur commun | Toutes les apps |
+| Compose de production | Mini-apps uniquement, jamais le service `app` |
+| Workflow portail ou changement du sélecteur commun seul | Candidate du portail, sans déploiement |
 | Documentation seule | Aucun build ni déploiement |
 
 Les workflows `bingo-check.yml` et `krampouezh-check.yml` sont appelés par le
@@ -156,26 +161,12 @@ Les tests du sélecteur s’exécutent dans le job `changes`, et localement avec
 python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 ```
 
-### Configuration requise
+### Configuration des déploiements historiques
 
-Ajouter ces **secrets** dans les paramètres du dépôt GitHub (`Settings > Secrets and variables > Actions`) :
-
-| Secret | Description |
-|---|---|
-| `SSH_HOST` | Adresse IP ou hostname du serveur |
-| `SSH_USER` | Utilisateur SSH |
-| `SSH_KEY` | Clé privée SSH (contenu complet du fichier) |
-| `SSH_PORT` | Port SSH (optionnel, 22 par défaut) |
-
-### Configuration serveur
-
-Le serveur distant doit avoir Docker installé. Le CI/CD s'occupe de :
-
-- Pull l'image depuis `ghcr.io`
-- Stopper et supprimer l'ancien conteneur
-- Lancer le nouveau conteneur sur le port 8080
-
-Un reverse proxy (Nginx, Caddy) est recommandé devant le conteneur pour gérer HTTPS.
+Le workflow mini-apps utilise les secrets existants `VPS_HOST`, `VPS_USER`,
+`VPS_SSH_KEY` et `GHCR_TOKEN`. Il suppose Docker Compose, Traefik sur le
+réseau externe `web` et `flock` côté VPS. La publication du portail utilise
+uniquement le `GITHUB_TOKEN` du dépôt.
 
 ## Licence
 

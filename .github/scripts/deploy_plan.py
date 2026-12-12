@@ -17,7 +17,6 @@ def target(name, context, service=None):
 
 
 TARGETS = (
-    target("breizhdev", ".", "app"),
     target("prout", "apps/prout"),
     target("krampouezh", "apps/krampouezh"),
     target("awen", "apps/awen"),
@@ -27,11 +26,9 @@ TARGETS = (
     target("bingo-backend", "apps/bingo/backend"),
 )
 BINGO = {"bingo-frontend", "bingo-backend"}
-SHARED = {
-    "docker-compose.prod.yml",
-    ".github/workflows/deploy.yml",
-    ".github/scripts/deploy_plan.py",
-}
+SHARED = {"docker-compose.prod.yml"}
+PORTAL_INPUTS = {"Dockerfile", ".dockerignore", ".github/workflows/portal-image.yml",
+                 ".github/workflows/deploy.yml", ".github/scripts/deploy_plan.py"}
 DOTNET_SHARED = {
     "global.json", "Directory.Build.props", "Directory.Build.targets",
     "Directory.Packages.props", "NuGet.Config", "NuGet.config", "nuget.config",
@@ -46,9 +43,7 @@ def select_targets(paths):
         if path.lower().endswith(".md") or path.startswith("docs/") or "/docs/" in path:
             continue
         if path in DOTNET_SHARED:
-            selected.update({"breizhdev", "krampouezh"} | BINGO)
-        if path in {"Dockerfile", ".dockerignore"} or path.startswith("src/BreizhDev/"):
-            selected.add("breizhdev")
+            selected.update({"krampouezh"} | BINGO)
         if path.startswith("apps/bingo/") or path == ".github/workflows/bingo-check.yml":
             selected.update(BINGO)
         if path == ".github/workflows/krampouezh-check.yml":
@@ -80,12 +75,20 @@ def changed_paths(base, head):
     return [os.fsdecode(path) for path in result.split(b"\0") if path]
 
 
+def wants_portal(paths):
+    return paths is None or any(
+        path in PORTAL_INPUTS or path in DOTNET_SHARED or path.startswith("src/BreizhDev/")
+        for path in paths
+    )
+
+
 def plan(paths):
     selected = select_targets(paths)
     names = {item["name"] for item in selected}
     return {
         "matrix": {"include": [{key: value for key, value in item.items() if key != "service"} for item in selected]},
         "services": " ".join(item["service"] for item in selected),
+        "portal": str(wants_portal(paths)).lower(),
         "has_changes": str(bool(selected)).lower(),
         "bingo": str(bool(names & BINGO)).lower(),
         "krampouezh": str("krampouezh" in names).lower(),

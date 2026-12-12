@@ -21,6 +21,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       services: ${{ steps.plan.outputs.services }}
       has_changes: ${{ steps.plan.outputs.has_changes }}
+      portal: ${{ steps.plan.outputs.portal }}
       bingo: ${{ steps.plan.outputs.bingo }}
       krampouezh: ${{ steps.plan.outputs.krampouezh }}
     steps:
@@ -40,6 +41,14 @@ jobs:
             BASE_REF=$(git merge-base "$BASE_REF" "$HEAD_REF")
           fi
           python3 .github/scripts/deploy_plan.py --base "$BASE_REF" --head "$HEAD_REF"
+
+  portal:
+    needs: changes
+    if: needs.changes.outputs.portal == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/portal-image.yml
 
   check-bingo:
     needs: changes
@@ -101,7 +110,8 @@ jobs:
     needs: [changes, build-and-push]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' &&
-          needs.changes.result == 'success' && needs.build-and-push.result == 'success' }}
+          needs.changes.result == 'success' && needs.changes.outputs.has_changes == 'true' &&
+          needs.build-and-push.result == 'success' }}
     env:
       SERVICES: ${{ needs.changes.outputs.services }}
 
@@ -118,21 +128,33 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Copy docker-compose to VPS
+      - name: Deploy selected mini-apps only
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
         run: |
-          scp -i ~/.ssh/deploy_key \
-            docker-compose.prod.yml \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.APP_DIR }}/docker-compose.prod.yml
+          read -r -a services <<< "$SERVICES"
+          [[ ${#services[@]} -gt 0 ]]
+          for service in "${services[@]}"; do
+            case "$service" in
+              prout|krampouezh|awen|riboul|idle-consulting|bingo-frontend|bingo-backend) ;;
+              *) printf 'Unexpected service: %s\n' "$service" >&2; exit 2 ;;
+            esac
+          done
+          staged=".docker-compose.prod.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}.yml"
+          scp -o BatchMode=yes -i ~/.ssh/deploy_key docker-compose.prod.yml \
+            "$VPS_USER@$VPS_HOST:$APP_DIR/$staged"
 
-      - name: Deploy containers
-        run: |
-          ssh -i ~/.ssh/deploy_key \
-            ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} \
-            "echo '${{ secrets.GHCR_TOKEN }}' | docker login ghcr.io -u ${{ github.actor }} --password-stdin && \
-             cd ${{ env.APP_DIR }} && \
-             docker compose -f docker-compose.prod.yml pull $SERVICES && \
-             docker compose -f docker-compose.prod.yml up -d --no-deps $SERVICES && \
-             docker logout ghcr.io"
+          # SSH interprets one command string. Quote each word; send the token only via stdin.
+          quote() { local value=${1//\'/\'\\\'\'}; printf "'%s'" "$value"; }
+          command="flock -w 120 $(quote "$APP_DIR/.deploy.lock") bash -c $(quote "$(cat .github/scripts/deploy_mini_apps.sh)") --"
+          for arg in "$APP_DIR" "$staged" "$GITHUB_ACTOR" "${services[@]}"; do
+            command+=" $(quote "$arg")"
+          done
+          printf '%s\n' "$GHCR_TOKEN" | ssh -T -o BatchMode=yes -i ~/.ssh/deploy_key \
+            "$VPS_USER@$VPS_HOST" "$command"
 
       - name: Cleanup SSH key
         if: always()

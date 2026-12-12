@@ -22,8 +22,8 @@ class SelectionTests(unittest.TestCase):
         for paths, expected in [
             (["apps/krampouezh/index.html"], {"krampouezh"}),
             (["apps/bingo/backend/Program.cs"], BINGO),
-            (["src/BreizhDev/Program.cs"], {"breizhdev"}),
-            (["Dockerfile", ".dockerignore"], {"breizhdev"}),
+            (["src/BreizhDev/Program.cs"], set()),
+            (["Dockerfile", ".dockerignore"], set()),
             (["apps/awen/src/main.tsx", "apps/riboul/index.html"], {"awen", "riboul"}),
             (["apps/prout/index.html", "apps/idle-consulting/src/main.tsx"], {"prout", "idle-consulting"}),
             (["apps/krampouezh/index.html", "apps/bingo/frontend/src/App.vue"], {"krampouezh"} | BINGO),
@@ -33,13 +33,32 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(names(result), expected)
                 self.assertEqual(result["bingo"], str(bool(expected & BINGO)).lower())
                 self.assertEqual(result["krampouezh"], str("krampouezh" in expected).lower())
-        self.assertEqual(plan(["Dockerfile"])["services"], "app")
+        self.assertEqual(plan(["Dockerfile"])["services"], "")
+        self.assertEqual(plan(["Dockerfile"])["portal"], "true")
 
     def test_shared_changes_and_unavailable_base_are_conservative(self):
         for paths in [None, *[[path] for path in SHARED]]:
             self.assertEqual(names(plan(paths)), ALL_NAMES)
         for path in DOTNET_SHARED:
-            self.assertEqual(names(plan([path])), {"breizhdev", "krampouezh"} | BINGO)
+            self.assertEqual(names(plan([path])), {"krampouezh"} | BINGO)
+            self.assertEqual(plan([path])["portal"], "true")
+
+    def test_portal_migration_alone_cannot_schedule_a_production_deploy(self):
+        transition = plan([
+            ".github/workflows/portal-image.yml", ".github/workflows/deploy.yml",
+            ".github/scripts/deploy_plan.py", ".github/scripts/deploy_mini_apps.sh",
+            ".github/scripts/test_deploy_plan.py", "docs/portal-ci-migration.md", "README.md",
+        ])
+        self.assertEqual(transition["portal"], "true")
+        self.assertEqual(transition["services"], "")
+        self.assertEqual(transition["has_changes"], "false")
+        combined = plan(["src/BreizhDev/Program.cs", "apps/bingo/backend/Program.cs"])
+        self.assertEqual(combined["portal"], "true")
+        self.assertEqual(set(combined["services"].split()), BINGO)
+        for paths in (None, ["docker-compose.prod.yml"]):
+            self.assertNotIn("app", plan(paths)["services"].split())
+        for paths in (["apps/awen/src/main.tsx"], ["docker-compose.prod.yml"]):
+            self.assertEqual(plan(paths)["portal"], "false")
 
     def test_app_workflows_select_only_their_app(self):
         self.assertEqual(names(plan([".github/workflows/bingo-check.yml"])), BINGO)
@@ -47,7 +66,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_docs_and_unrelated_changes_do_not_deploy(self):
         result = plan(["README.md", "apps/bingo/README.md", "apps/krampouezh/README.md", "docs/example.json", "apps/awen/docs/example.txt", "LICENSE", ".gitignore"])
-        self.assertEqual(result, {"matrix": {"include": []}, "services": "", "has_changes": "false", "bingo": "false", "krampouezh": "false"})
+        self.assertEqual(result, {"matrix": {"include": []}, "services": "", "portal": "false", "has_changes": "false", "bingo": "false", "krampouezh": "false"})
 
 
 class GitRangeTests(unittest.TestCase):
