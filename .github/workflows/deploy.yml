@@ -44,7 +44,7 @@ jobs:
 
   portal:
     needs: changes
-    if: needs.changes.outputs.portal == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.portal == 'true'
     permissions:
       contents: read
       packages: write

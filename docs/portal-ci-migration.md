@@ -3,8 +3,9 @@
 ## Contrat CI
 
 Une PR construisant le portail le vérifie sans publier ; un push sur `main`
-du dépôt officiel construit sa candidate si les sources ou la CI dédiée ont
-changé. Le package est `ghcr.io/axel-ollivier/breizhdev-portal`, distinct de
+du dépôt officiel construit toujours la candidate du SHA exact, même si les
+sources du portail n’ont pas changé. Cela évite de bloquer Deploy après
+un commit de documentation ou de mini-app. Le package est `ghcr.io/axel-ollivier/breizhdev-portal`, distinct de
 `breizhdev:latest`. Le tag indicatif est `sha-<SHA Git complet>`. Utiliser
 uniquement le **digest** `sha256:…` de `portal-image.txt` ou du résumé Actions
 pour une promotion ; le digest est immuable, pas le tag du registre. La CI du

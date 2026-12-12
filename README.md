@@ -136,7 +136,7 @@ Sur une pull request, les images sont seulement construites. Sur `main`, les
 mini-apps concernées sont publiées sur GHCR et leurs seuls services sont mis à
 jour par SSH (`docker compose pull` puis `up -d --no-deps`).
 
-Le portail produit une candidate séparée, avec un digest enregistré dans le
+Chaque push sur `main` produit une candidate du portail pour le SHA exact, même si seule une mini-app ou la documentation a changé. Le digest est enregistré dans le
 résumé et l’artefact Actions, **sans déploiement**. La promotion du portail est
 réservée au dépôt privé d’infra. Voir [la transition du portail](docs/portal-ci-migration.md).
 
