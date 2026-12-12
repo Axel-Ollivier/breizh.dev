@@ -16,6 +16,32 @@ modifications des workflows/sélecteurs seuls ne déclenchent plus la publicatio
 des mini-apps et leur relance. En cas d’historique Git incomplet, la sélection est
 conservatrice mais n’inclut toujours pas le service Compose `app`.
 
+### Candidates de staging
+
+Le workflow `Publish portal staging candidate` construit le portail à chaque
+push sur `develop`, `staging/**` ou `feature/**` dans le dépôt d'origine,
+sans lancer la CI de déploiement des mini-apps. La branche doit déjà contenir
+`portal-staging.yml` et le workflow réutilisable `portal-image.yml`.
+`ci/portal-image`, les autres branches, les tags et les PRs ne peuvent pas
+publier par ce chemin. Une PR vers `main` garde les vérifications existantes,
+sans publication par cet événement.
+
+Une publication crée la même référence de candidate
+`ghcr.io/axel-ollivier/breizhdev-portal:sha-<SHA Git complet>`. Le commit exact
+apparaît aussi dans le label OCI `org.opencontainers.image.revision`. Même si
+seuls des fichiers non liés au portail ont changé, il y a une candidate pour ce
+SHA. Attendre la fin du workflow avant de demander au dépôt privé d’infra de
+résoudre la référence de staging. Une branche dont la tête vient de changer
+peut être en attente d’image. Le tag reste un index de recherche ; le dépôt
+d’infra doit enregistrer et utiliser le digest résolu, jamais un tag flottant.
+
+Le caller ne passe aucun secret et le job de publication n’utilise que son
+`GITHUB_TOKEN` (`contents: read`, `packages: write`). Cela n’est pas une
+protection contre une personne autorisée à réécrire les workflows du dépôt :
+restreindre leurs droits d’écriture et garder tous les secrets de **promotion
+du portail** dans l’environnement protégé du dépôt privé d’infra. La publication
+d’une candidate ne promeut rien, ni en staging ni en production.
+
 ## Coordination avec le dépôt d’infra
 
 - Le service à promouvoir est toujours `app`, dans le projet Compose **existant**

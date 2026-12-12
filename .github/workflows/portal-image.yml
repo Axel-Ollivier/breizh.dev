@@ -23,7 +23,10 @@ jobs:
           push: false
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Axel-Ollivier/breizh.dev'
+    if: >-
+      ${{ github.event_name == 'push' && github.repository == 'Axel-Ollivier/breizh.dev' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' ||
+           startsWith(github.ref, 'refs/heads/staging/') || startsWith(github.ref, 'refs/heads/feature/')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
