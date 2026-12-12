@@ -116,57 +116,20 @@ apps/
     └── Dockerfile       → build Vite puis nginx statique
 ```
 
-### Ajouter une nouvelle mini app
+### Ajouter une app
 
-1. Créer `apps/<nom>/` avec le code de l'app et un `Dockerfile`.
-2. Ajouter un service dans `docker-compose.prod.yml` avec les labels Traefik
-   (`Host(\`<nom>.breizh.dev\`)` + port interne du conteneur).
-3. Ajouter l’app dans `.github/scripts/deploy_plan.py` avec son image, son contexte
-   de build, son Dockerfile et le nom de son service Compose.
-4. Faire pointer le DNS `<nom>.breizh.dev` vers le serveur.
+Les nouvelles apps ont leur propre dépôt et leur propre build d’image Docker.
+La cible de déploiement (VPS, domaine, Compose) se déclare dans le dépôt Infra.
+Les dossiers sous `apps/` restent la source historique des mini-apps : leur
+présence ici ne déclenche plus de build ni de déploiement dédié.
 
 ## Déploiement
 
-Le workflow `CI / Deploy` détecte les applications touchées sur l’ensemble du push
-vers `main`, ou depuis le point de divergence d’une pull request. Il appelle les
-vérifications Bingo et Krampouezh uniquement lorsqu’elles sont concernées, puis
-construit les images sélectionnées.
-
-Sur une pull request, les images sont seulement construites. Sur `main`, les
-mini-apps concernées sont publiées sur GHCR et leurs seuls services sont mis à
-jour par SSH (`docker compose pull` puis `up -d --no-deps`).
-
-Chaque push sur `main` produit une candidate du portail pour le SHA exact, même si seule une mini-app ou la documentation a changé. Le digest est enregistré dans le
-résumé et l’artefact Actions, **sans déploiement**. La promotion du portail est
-réservée au dépôt privé d’infra. Voir [la transition du portail](docs/portal-ci-migration.md).
-
-| Modification | Vérifications et images concernées |
-|---|---|
-| `apps/krampouezh/` | Krampouezh uniquement |
-| `apps/bingo/` | Bingo, frontend et backend |
-| `src/BreizhDev/`, `Dockerfile` ou `.dockerignore` racine | Candidate du portail uniquement, sans SSH |
-| Une autre mini app | Cette app uniquement |
-| Compose de production | Mini-apps uniquement, jamais le service `app` |
-| Workflow portail ou changement du sélecteur commun seul | Candidate du portail, sans déploiement |
-| Documentation seule | Aucun build ni déploiement |
-
-Les workflows `bingo-check.yml` et `krampouezh-check.yml` sont appelés par le
-workflow parent ; ils n’ont pas de déclencheurs indépendants. Un contrôle sauté
-parce qu’une app n’a pas changé ne bloque pas les autres apps. Un contrôle en
-échec bloque la publication et le déploiement.
-
-Les tests du sélecteur s’exécutent dans le job `changes`, et localement avec :
-
-```bash
-python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-```
-
-### Configuration des déploiements historiques
-
-Le workflow mini-apps utilise les secrets existants `VPS_HOST`, `VPS_USER`,
-`VPS_SSH_KEY` et `GHCR_TOKEN`. Il suppose Docker Compose, Traefik sur le
-réseau externe `web` et `flock` côté VPS. La publication du portail utilise
-uniquement le `GITHUB_TOKEN` du dépôt.
+**Build Breizh.dev portal** vérifie le Dockerfile racine sur les pull requests
+et publie une image du portail par commit sur les branches éligibles. Ce dépôt
+ne lance aucun déploiement ; le workflow manuel **Deploy project** est dans
+Infra. Voir le [guide de transition](docs/portal-ci-migration.md) pour les
+branches éligibles et l’ordre de bascule.
 
 ## Licence
 
