@@ -17,11 +17,7 @@ def target(name, context, service=None):
 
 
 TARGETS = (
-    target("prout", "apps/prout"),
     target("krampouezh", "apps/krampouezh"),
-    target("awen", "apps/awen"),
-    target("riboul", "apps/riboul"),
-    target("idle-consulting", "apps/idle-consulting"),
     target("bingo-frontend", "apps/bingo/frontend"),
     target("bingo-backend", "apps/bingo/backend"),
 )

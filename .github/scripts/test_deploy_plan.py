@@ -24,8 +24,8 @@ class SelectionTests(unittest.TestCase):
             (["apps/bingo/backend/Program.cs"], BINGO),
             (["src/BreizhDev/Program.cs"], set()),
             (["Dockerfile", ".dockerignore"], set()),
-            (["apps/awen/src/main.tsx", "apps/riboul/index.html"], {"awen", "riboul"}),
-            (["apps/prout/index.html", "apps/idle-consulting/src/main.tsx"], {"prout", "idle-consulting"}),
+            (["apps/awen/src/main.tsx", "apps/riboul/index.html"], set()),
+            (["apps/prout/index.html", "apps/idle-consulting/src/main.tsx"], set()),
             (["apps/krampouezh/index.html", "apps/bingo/frontend/src/App.vue"], {"krampouezh"} | BINGO),
         ]:
             with self.subTest(paths=paths):
@@ -35,6 +35,12 @@ class SelectionTests(unittest.TestCase):
                 self.assertEqual(result["krampouezh"], str("krampouezh" in expected).lower())
         self.assertEqual(plan(["Dockerfile"])["services"], "")
         self.assertEqual(plan(["Dockerfile"])["portal"], "true")
+
+    def test_only_retained_apps_can_be_selected_even_after_compose_change(self):
+        expected = {"krampouezh"} | BINGO
+        self.assertEqual(ALL_NAMES, expected)
+        for paths in [None, ["docker-compose.prod.yml"]]:
+            self.assertEqual(set(plan(paths)["services"].split()), expected)
 
     def test_shared_changes_and_unavailable_base_are_conservative(self):
         for paths in [None, *[[path] for path in SHARED]]:

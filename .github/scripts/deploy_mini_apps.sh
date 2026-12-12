@@ -12,7 +12,7 @@ shift 3
 [[ $# -gt 0 ]]
 for service in "$@"; do
   case "$service" in
-    prout|krampouezh|awen|riboul|idle-consulting|bingo-frontend|bingo-backend) ;;
+    krampouezh|bingo-frontend|bingo-backend) ;;
     *) printf 'Service non autorisé dans le déploiement historique : %s\n' "$service" >&2; exit 2 ;;
   esac
 done

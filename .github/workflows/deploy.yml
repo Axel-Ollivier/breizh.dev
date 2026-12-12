@@ -139,7 +139,7 @@ jobs:
           [[ ${#services[@]} -gt 0 ]]
           for service in "${services[@]}"; do
             case "$service" in
-              prout|krampouezh|awen|riboul|idle-consulting|bingo-frontend|bingo-backend) ;;
+              krampouezh|bingo-frontend|bingo-backend) ;;
               *) printf 'Unexpected service: %s\n' "$service" >&2; exit 2 ;;
             esac
           done

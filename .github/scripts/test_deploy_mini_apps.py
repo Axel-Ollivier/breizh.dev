@@ -64,11 +64,17 @@ fi
     def test_bad_arguments_are_refused_before_docker(self):
         for services, staged in [((), STAGED), (("app",), STAGED),
                                  (("awen", "app"), STAGED),
-                                 (("awen",), "docker-compose.prod.yml")]:
+                                 (("krampouezh",), "docker-compose.prod.yml")]:
             with self.subTest(services=services, staged=staged):
                 self.assertNotEqual(self.invoke(*services, staged=staged).returncode, 0)
                 self.assertFalse(self.log.exists())
                 self.assertEqual(self.base.read_text(), "original\n")
+
+    def test_retired_apps_are_refused_before_docker(self):
+        for service in ("prout", "awen", "riboul", "idle-consulting"):
+            with self.subTest(service=service):
+                self.assertNotEqual(self.invoke("krampouezh", service).returncode, 0)
+                self.assertFalse(self.log.exists())
 
     def test_failed_pull_does_not_replace_base_or_restart(self):
         result = self.invoke("krampouezh", fail_pull=True)
