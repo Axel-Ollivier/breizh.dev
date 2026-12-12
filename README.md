@@ -116,66 +116,20 @@ apps/
     └── Dockerfile       → build Vite puis nginx statique
 ```
 
-### Ajouter une nouvelle mini app
+### Ajouter une app
 
-1. Créer `apps/<nom>/` avec le code de l'app et un `Dockerfile`.
-2. Ajouter un service dans `docker-compose.prod.yml` avec les labels Traefik
-   (`Host(\`<nom>.breizh.dev\`)` + port interne du conteneur).
-3. Ajouter l’app dans `.github/scripts/deploy_plan.py` avec son image, son contexte
-   de build, son Dockerfile et le nom de son service Compose.
-4. Faire pointer le DNS `<nom>.breizh.dev` vers le serveur.
+Les nouvelles apps ont leur propre dépôt et leur propre build d’image Docker.
+La cible de déploiement (VPS, domaine, Compose) se déclare dans le dépôt Infra.
+Les dossiers sous `apps/` restent la source historique des mini-apps : leur
+présence ici ne déclenche plus de build ni de déploiement dédié.
 
 ## Déploiement
 
-Le workflow `CI / Deploy` détecte les applications touchées sur l’ensemble du push
-vers `main`, ou depuis le point de divergence d’une pull request. Il appelle les
-vérifications Bingo et Krampouezh uniquement lorsqu’elles sont concernées, puis
-construit les images sélectionnées.
-
-Sur une pull request, les images sont seulement construites. Sur `main`, elles
-sont publiées sur GHCR et seuls les services sélectionnés sont mis à jour par
-SSH (`docker compose pull` puis `up -d --no-deps`).
-
-| Modification | Vérifications et images concernées |
-|---|---|
-| `apps/krampouezh/` | Krampouezh uniquement |
-| `apps/bingo/` | Bingo, frontend et backend |
-| `src/BreizhDev/`, `Dockerfile` ou `.dockerignore` racine | Site principal |
-| Une autre mini app | Cette app uniquement |
-| Compose, workflow de déploiement ou sélecteur commun | Toutes les apps |
-| Documentation seule | Aucun build ni déploiement |
-
-Les workflows `bingo-check.yml` et `krampouezh-check.yml` sont appelés par le
-workflow parent ; ils n’ont pas de déclencheurs indépendants. Un contrôle sauté
-parce qu’une app n’a pas changé ne bloque pas les autres apps. Un contrôle en
-échec bloque la publication et le déploiement.
-
-Les tests du sélecteur s’exécutent dans le job `changes`, et localement avec :
-
-```bash
-python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-```
-
-### Configuration requise
-
-Ajouter ces **secrets** dans les paramètres du dépôt GitHub (`Settings > Secrets and variables > Actions`) :
-
-| Secret | Description |
-|---|---|
-| `SSH_HOST` | Adresse IP ou hostname du serveur |
-| `SSH_USER` | Utilisateur SSH |
-| `SSH_KEY` | Clé privée SSH (contenu complet du fichier) |
-| `SSH_PORT` | Port SSH (optionnel, 22 par défaut) |
-
-### Configuration serveur
-
-Le serveur distant doit avoir Docker installé. Le CI/CD s'occupe de :
-
-- Pull l'image depuis `ghcr.io`
-- Stopper et supprimer l'ancien conteneur
-- Lancer le nouveau conteneur sur le port 8080
-
-Un reverse proxy (Nginx, Caddy) est recommandé devant le conteneur pour gérer HTTPS.
+**Build Breizh.dev portal** vérifie le Dockerfile racine sur les pull requests
+et publie une image du portail par commit sur les branches éligibles. Ce dépôt
+ne lance aucun déploiement ; le workflow manuel **Deploy project** est dans
+Infra. Voir le [guide de transition](docs/portal-ci-migration.md) pour les
+branches éligibles et l’ordre de bascule.
 
 ## Licence
 
